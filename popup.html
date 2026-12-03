@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bilibili Token Login</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <header class="header">
+      <div class="brand">
+        <img src="icons/logo.png" alt="Logo" class="brand-logo">
+        <div class="brand-text">
+          <h1 class="brand-title">Bilibili Token Login</h1>
+          <p class="brand-sub">多账号 Cookie 管理与过期监控</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-import-file" class="btn btn-primary btn-sm" title="导入 Token JSON 文件">
+          导入文件
+        </button>
+        <button id="btn-paste-json" class="btn btn-ghost btn-sm" title="粘贴 Token JSON">
+          粘贴
+        </button>
+        <button id="btn-export" class="btn btn-ghost btn-sm" title="导出账号备份">
+          导出
+        </button>
+      </div>
+    </header>
+
+    <section id="session-banner" class="session-banner">
+      <div class="session-info">
+        <span id="session-dot" class="status-dot"></span>
+        <div class="session-meta">
+          <div id="session-title" class="session-title">正在检测当前登录态...</div>
+          <div id="session-sub" class="session-sub">读取浏览器 Cookie 中</div>
+        </div>
+      </div>
+      <button id="btn-clear-browser" class="btn btn-danger-ghost btn-xs hidden" title="清除浏览器中的 Bilibili Cookie">
+        退出登录
+      </button>
+    </section>
+
+    <section class="toolbar">
+      <div class="search-wrap">
+        <input id="search-input" type="search" class="search-input" placeholder="搜索 UID、备注或邮箱...">
+      </div>
+      <div id="filter-tabs" class="filter-tabs">
+        <button class="filter-tab active" data-filter="all">全部 <span class="count" id="count-all">0</span></button>
+        <button class="filter-tab" data-filter="valid">有效 <span class="count" id="count-valid">0</span></button>
+        <button class="filter-tab" data-filter="expiring">即将过期 <span class="count" id="count-expiring">0</span></button>
+        <button class="filter-tab" data-filter="expired">已过期 <span class="count" id="count-expired">0</span></button>
+      </div>
+    </section>
+
+    <main id="account-list" class="account-list">
+      <div id="empty-state" class="empty-state hidden">
+        <img src="icons/logo.png" alt="" class="empty-logo">
+        <div class="empty-title">还没有保存任何账号</div>
+        <div class="empty-desc">点击右上角「导入文件」或「粘贴」，也可以直接将 Token `.json` 文件拖拽到此窗口</div>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <label class="toggle-label">
+        <input id="opt-reload-tabs" type="checkbox" checked>
+        <span>登录后自动刷新 B站标签页</span>
+      </label>
+      <span id="footer-stats" class="footer-stats"></span>
+    </footer>
+
+    <input id="file-input" type="file" accept=".json,application/json" multiple class="hidden">
+
+    <div id="drop-overlay" class="drop-overlay hidden">
+      <div class="drop-box">
+        <div class="drop-title">松开即可导入 Token JSON</div>
+        <div class="drop-sub">支持同时拖入多个账号配置文件</div>
+      </div>
+    </div>
+
+    <div id="paste-modal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>粘贴 Token JSON</h2>
+          <button id="btn-close-paste" class="btn-icon" aria-label="关闭">&times;</button>
+        </div>
+        <div class="modal-body">
+          <textarea id="paste-textarea" class="textarea" rows="8" placeholder='粘贴包含 cookie_info / SESSDATA 的 JSON 内容，支持单个对象或账号数组...'></textarea>
+        </div>
+        <div class="modal-footer">
+          <button id="btn-cancel-paste" class="btn btn-ghost btn-sm">取消</button>
+          <button id="btn-confirm-paste" class="btn btn-primary btn-sm">解析并保存</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="edit-modal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>编辑账号备注</h2>
+          <button id="btn-close-edit" class="btn-icon" aria-label="关闭">&times;</button>
+        </div>
+        <div class="modal-body">
+          <label class="field-label" for="edit-label-input">显示名称</label>
+          <input id="edit-label-input" type="text" class="text-input" placeholder="例如：主号 / 台湾区小号">
+          <label class="field-label" for="edit-note-input">备注说明</label>
+          <input id="edit-note-input" type="text" class="text-input" placeholder="可选备注信息">
+        </div>
+        <div class="modal-footer">
+          <button id="btn-cancel-edit" class="btn btn-ghost btn-sm">取消</button>
+          <button id="btn-confirm-edit" class="btn btn-primary btn-sm">保存</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script src="lib/token-parser.js"></script>
+  <script src="lib/cookie-service.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

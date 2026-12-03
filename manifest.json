@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Bilibili Token Login",
+  "version": "1.0.0",
+  "description": "Manage multiple Bilibili accounts, inspect cookie expiration times, and switch logins with one click using token JSON files.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Bilibili Token Login",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "permissions": [
+    "cookies",
+    "storage",
+    "tabs"
+  ],
+  "host_permissions": [
+    "https://*.bilibili.com/*",
+    "https://*.biligame.com/*",
+    "https://*.bilibili.cn/*",
+    "https://*.huasheng.cn/*"
+  ]
+}
