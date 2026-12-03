@@ -3,6 +3,8 @@
 
   const STORAGE_KEY_ACCOUNTS = 'bili_token_accounts';
   const STORAGE_KEY_SETTINGS = 'bili_token_settings';
+  const STORAGE_KEY_ALWAYSWIN = 'bili_alwayswin_creds';
+  const ALWAYSWIN_API_BASE = 'https://alwayswin.firebounce.today/cookie/api';
 
   const { parseTokenData, getExpiryStatus, formatCookieHeader } = globalThis.BiliTokenParser;
   const { clearDomains, writeAccountCookies, getCurrentBrowserSession, reloadBilibiliTabs } = globalThis.BiliCookieService;
@@ -20,6 +22,7 @@
   };
 
   const els = {
+    btnAlwayswin: document.getElementById('btn-alwayswin'),
     btnImportFile: document.getElementById('btn-import-file'),
     btnPasteJson: document.getElementById('btn-paste-json'),
     btnExport: document.getElementById('btn-export'),
@@ -50,6 +53,15 @@
     btnCloseEdit: document.getElementById('btn-close-edit'),
     btnCancelEdit: document.getElementById('btn-cancel-edit'),
     btnConfirmEdit: document.getElementById('btn-confirm-edit'),
+    alwayswinModal: document.getElementById('alwayswin-modal'),
+    btnCloseAlwayswin: document.getElementById('btn-close-alwayswin'),
+    awStockLine: document.getElementById('aw-stock-line'),
+    awQuotaLine: document.getElementById('aw-quota-line'),
+    awUsername: document.getElementById('aw-username'),
+    awPassword: document.getElementById('aw-password'),
+    awRemember: document.getElementById('aw-remember'),
+    btnAwRefresh: document.getElementById('btn-aw-refresh'),
+    btnAwClaim: document.getElementById('btn-aw-claim'),
     toast: document.getElementById('toast')
   };
 
@@ -71,12 +83,17 @@
   }
 
   async function loadState() {
-    const data = await chrome.storage.local.get([STORAGE_KEY_ACCOUNTS, STORAGE_KEY_SETTINGS]);
+    const data = await chrome.storage.local.get([STORAGE_KEY_ACCOUNTS, STORAGE_KEY_SETTINGS, STORAGE_KEY_ALWAYSWIN]);
     if (Array.isArray(data[STORAGE_KEY_ACCOUNTS])) {
       state.accounts = data[STORAGE_KEY_ACCOUNTS];
     }
     if (data[STORAGE_KEY_SETTINGS] && typeof data[STORAGE_KEY_SETTINGS] === 'object') {
       state.settings = { ...state.settings, ...data[STORAGE_KEY_SETTINGS] };
+    }
+    if (data[STORAGE_KEY_ALWAYSWIN] && typeof data[STORAGE_KEY_ALWAYSWIN] === 'object') {
+      els.awUsername.value = data[STORAGE_KEY_ALWAYSWIN].username || '';
+      els.awPassword.value = data[STORAGE_KEY_ALWAYSWIN].password || '';
+      els.awRemember.checked = data[STORAGE_KEY_ALWAYSWIN].remember !== false;
     }
     els.optReloadTabs.checked = Boolean(state.settings.reloadTabs);
   }
@@ -499,7 +516,145 @@
     els.editModal.classList.add('hidden');
   }
 
+  async function saveAlwayswinCreds() {
+    if (els.awRemember.checked) {
+      await chrome.storage.local.set({
+        [STORAGE_KEY_ALWAYSWIN]: {
+          username: els.awUsername.value.trim(),
+          password: els.awPassword.value,
+          remember: true
+        }
+      });
+    } else {
+      await chrome.storage.local.remove(STORAGE_KEY_ALWAYSWIN);
+    }
+  }
+
+  function formatAwError(status, data, fallback) {
+    const map = {
+      400: '请求格式错误或缺少 IRC 用户名/密码',
+      401: 'IRC 用户名或密码错误',
+      403: '账号已被封禁或无权限',
+      410: 'Cookie 库存已空',
+      429: '触发 QQ 号或 IP 速率限制，请稍后再试'
+    };
+    return data?.error || data?.message || map[status] || fallback || `请求失败 (${status})`;
+  }
+
+  function renderAlwayswinStatus(data) {
+    const stats = data?.stats;
+    const quota = data?.quota;
+    const user = data?.user;
+    if (stats) {
+      els.awStockLine.textContent = `库存: ${stats.remaining ?? '?'} / ${stats.total ?? '?'} (已领 ${stats.claimedTotal ?? 0})`;
+    }
+    if (quota) {
+      const prefix = user?.qq ? `QQ ${user.qq} · ` : '';
+      els.awQuotaLine.textContent = `${prefix}额度 5m:${quota.used5m}/${quota.max5m} · 1h:${quota.used1h}/${quota.max1h} · 24h:${quota.used1d}/${quota.max1d}`;
+    } else {
+      els.awQuotaLine.textContent = '输入 IRC 账号密码可查看个人 QQ 额度并直接获取小号';
+    }
+  }
+
+  async function refreshAlwayswinStatus() {
+    const username = els.awUsername.value.trim();
+    const password = els.awPassword.value;
+    await saveAlwayswinCreds();
+
+    els.awStockLine.textContent = '正在获取库存与额度...';
+    try {
+      let bearer = '';
+      if (username && password) {
+        const loginRes = await fetch(`${ALWAYSWIN_API_BASE}/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const loginData = await loginRes.json().catch(() => ({}));
+        if (loginRes.ok) {
+          bearer = loginData.token || loginData.access_token || loginData.ircToken || '';
+        } else {
+          els.awQuotaLine.textContent = formatAwError(loginRes.status, loginData);
+        }
+      }
+
+      const headers = {};
+      if (bearer) {
+        headers.Authorization = `Bearer ${bearer}`;
+      }
+      const statusRes = await fetch(`${ALWAYSWIN_API_BASE}/status`, { headers });
+      const statusData = await statusRes.json().catch(() => ({}));
+      if (!statusRes.ok || statusData.ok === false) {
+        els.awStockLine.textContent = formatAwError(statusRes.status, statusData, '获取状态失败');
+        return;
+      }
+      renderAlwayswinStatus(statusData);
+    } catch (err) {
+      els.awStockLine.textContent = '网络请求失败，请检查网络连接';
+      els.awQuotaLine.textContent = String(err?.message || err);
+    }
+  }
+
+  async function claimFromAlwayswin() {
+    const username = els.awUsername.value.trim();
+    const password = els.awPassword.value;
+    if (!username || !password) {
+      showToast('请先输入 AlwaysWin IRC 用户名和密码', 'error');
+      return;
+    }
+    await saveAlwayswinCreds();
+
+    els.btnAwClaim.disabled = true;
+    els.btnAwClaim.textContent = '获取中...';
+    try {
+      const res = await fetch(`${ALWAYSWIN_API_BASE}/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.ok || !data?.token) {
+        showToast(formatAwError(res.status, data), 'error');
+        return;
+      }
+
+      const parsed = parseTokenData(data.token, data.filename || 'alwayswin.json');
+      if (!parsed.ok) {
+        showToast(parsed.error || '返回 Token 解析失败', 'error');
+        return;
+      }
+
+      const stats = upsertAccounts([parsed.account]);
+      await saveState();
+      render();
+      renderAlwayswinStatus(data);
+      showToast(
+        `获取成功 (${stats.added ? '新增' : '更新'} UID ${parsed.account.mid || parsed.account.label})`,
+        'success'
+      );
+    } catch {
+      showToast('请求失败，请检查网络连接', 'error');
+    } finally {
+      els.btnAwClaim.disabled = false;
+      els.btnAwClaim.textContent = '获取 1 个小号';
+    }
+  }
+
+  function openAlwayswinModal() {
+    els.alwayswinModal.classList.remove('hidden');
+    refreshAlwayswinStatus();
+  }
+
+  function closeAlwayswinModal() {
+    els.alwayswinModal.classList.add('hidden');
+  }
+
   function bindEvents() {
+    els.btnAlwayswin.addEventListener('click', openAlwayswinModal);
+    els.btnCloseAlwayswin.addEventListener('click', closeAlwayswinModal);
+    els.btnAwRefresh.addEventListener('click', refreshAlwayswinStatus);
+    els.btnAwClaim.addEventListener('click', claimFromAlwayswin);
+
     els.btnImportFile.addEventListener('click', () => els.fileInput.click());
     els.fileInput.addEventListener('change', async (e) => {
       await handleFiles(e.target.files);
@@ -620,6 +775,15 @@
     await loadState();
     await refreshBrowserSession();
     render();
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && changes[STORAGE_KEY_ACCOUNTS]) {
+        state.accounts = Array.isArray(changes[STORAGE_KEY_ACCOUNTS].newValue)
+          ? changes[STORAGE_KEY_ACCOUNTS].newValue
+          : [];
+        renderSessionBanner();
+        render();
+      }
+    });
   }
 
   init();

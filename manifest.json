@@ -1,8 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Bilibili Token Login",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Manage multiple Bilibili accounts, inspect cookie expiration times, and switch logins with one click using token JSON files.",
+  "background": {
+    "service_worker": "background.js"
+  },
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -28,6 +31,28 @@
     "https://*.bilibili.com/*",
     "https://*.biligame.com/*",
     "https://*.bilibili.cn/*",
-    "https://*.huasheng.cn/*"
+    "https://*.huasheng.cn/*",
+    "https://alwayswin.firebounce.today/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://alwayswin.firebounce.today/cookie*"
+      ],
+      "js": [
+        "content/alwayswin-hook.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://alwayswin.firebounce.today/cookie*"
+      ],
+      "js": [
+        "content/alwayswin-bridge.js"
+      ],
+      "run_at": "document_idle"
+    }
   ]
 }

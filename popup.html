@@ -17,8 +17,11 @@
         </div>
       </div>
       <div class="header-actions">
+        <button id="btn-alwayswin" class="btn btn-cyan btn-sm" title="从 AlwaysWin 获取小号">
+          获取小号
+        </button>
         <button id="btn-import-file" class="btn btn-primary btn-sm" title="导入 Token JSON 文件">
-          导入文件
+          导入
         </button>
         <button id="btn-paste-json" class="btn btn-ghost btn-sm" title="粘贴 Token JSON">
           粘贴
@@ -110,6 +113,33 @@
         <div class="modal-footer">
           <button id="btn-cancel-edit" class="btn btn-ghost btn-sm">取消</button>
           <button id="btn-confirm-edit" class="btn btn-primary btn-sm">保存</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="alwayswin-modal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>AlwaysWin 获取小号</h2>
+          <button id="btn-close-alwayswin" class="btn-icon" aria-label="关闭">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div id="aw-status-box" class="aw-status-box">
+            <div id="aw-stock-line" class="aw-status-line">正在读取库存...</div>
+            <div id="aw-quota-line" class="aw-status-sub">输入 AlwaysWin IRC 账号密码即可一键获取小号</div>
+          </div>
+          <label class="field-label" for="aw-username">AlwaysWin IRC 用户名</label>
+          <input id="aw-username" type="text" class="text-input" placeholder="your_irc_username" autocomplete="username">
+          <label class="field-label" for="aw-password">IRC 密码</label>
+          <input id="aw-password" type="password" class="text-input" placeholder="your_password" autocomplete="current-password">
+          <label class="toggle-label">
+            <input id="aw-remember" type="checkbox" checked>
+            <span>在本地记住 IRC 账号密码</span>
+          </label>
+        </div>
+        <div class="modal-footer aw-footer">
+          <button id="btn-aw-refresh" class="btn btn-ghost btn-sm">刷新状态</button>
+          <button id="btn-aw-claim" class="btn btn-primary btn-sm">获取 1 个小号</button>
         </div>
       </div>
     </div>
