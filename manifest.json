@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Bilibili Token Login",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Manage multiple Bilibili accounts, inspect cookie expiration times, and switch logins with one click using token JSON files.",
   "background": {
     "service_worker": "background.js"

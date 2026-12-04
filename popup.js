@@ -60,6 +60,7 @@
     awUsername: document.getElementById('aw-username'),
     awPassword: document.getElementById('aw-password'),
     awRemember: document.getElementById('aw-remember'),
+    awCheckLive: document.getElementById('aw-check-live'),
     btnAwRefresh: document.getElementById('btn-aw-refresh'),
     btnAwClaim: document.getElementById('btn-aw-claim'),
     toast: document.getElementById('toast')
@@ -94,6 +95,7 @@
       els.awUsername.value = data[STORAGE_KEY_ALWAYSWIN].username || '';
       els.awPassword.value = data[STORAGE_KEY_ALWAYSWIN].password || '';
       els.awRemember.checked = data[STORAGE_KEY_ALWAYSWIN].remember !== false;
+      els.awCheckLive.checked = Boolean(data[STORAGE_KEY_ALWAYSWIN].checkLive);
     }
     els.optReloadTabs.checked = Boolean(state.settings.reloadTabs);
   }
@@ -522,11 +524,19 @@
         [STORAGE_KEY_ALWAYSWIN]: {
           username: els.awUsername.value.trim(),
           password: els.awPassword.value,
-          remember: true
+          remember: true,
+          checkLive: Boolean(els.awCheckLive.checked)
         }
       });
     } else {
-      await chrome.storage.local.remove(STORAGE_KEY_ALWAYSWIN);
+      await chrome.storage.local.set({
+        [STORAGE_KEY_ALWAYSWIN]: {
+          username: '',
+          password: '',
+          remember: false,
+          checkLive: Boolean(els.awCheckLive.checked)
+        }
+      });
     }
   }
 
@@ -536,7 +546,7 @@
       401: 'IRC 用户名或密码错误',
       403: '账号已被封禁或无权限',
       410: 'Cookie 库存已空',
-      429: '触发 QQ 号或 IP 速率限制，请稍后再试'
+      429: '触发 QQ 号 / IP 速率限制或测活限流，请稍后再试'
     };
     return data?.error || data?.message || map[status] || fallback || `请求失败 (${status})`;
   }
@@ -544,16 +554,22 @@
   function renderAlwayswinStatus(data) {
     const stats = data?.stats;
     const quota = data?.quota;
+    const ipQuota = data?.ipQuota;
     const user = data?.user;
     if (stats) {
       els.awStockLine.textContent = `库存: ${stats.remaining ?? '?'} / ${stats.total ?? '?'} (已领 ${stats.claimedTotal ?? 0})`;
     }
+    const lines = [];
     if (quota) {
-      const prefix = user?.qq ? `QQ ${user.qq} · ` : '';
-      els.awQuotaLine.textContent = `${prefix}额度 5m:${quota.used5m}/${quota.max5m} · 1h:${quota.used1h}/${quota.max1h} · 24h:${quota.used1d}/${quota.max1d}`;
-    } else {
-      els.awQuotaLine.textContent = '输入 IRC 账号密码可查看个人 QQ 额度并直接获取小号';
+      const prefix = user?.qq ? `QQ ${user.qq} · ` : 'QQ ';
+      lines.push(`${prefix}5m:${quota.used5m}/${quota.max5m} · 1h:${quota.used1h}/${quota.max1h} · 24h:${quota.used1d}/${quota.max1d}`);
     }
+    if (ipQuota) {
+      lines.push(`IP 5m:${ipQuota.used5m}/${ipQuota.max5m} · 1h:${ipQuota.used1h}/${ipQuota.max1h} · 24h:${ipQuota.used1d}/${ipQuota.max1d}`);
+    }
+    els.awQuotaLine.textContent = lines.length
+      ? lines.join(' | ')
+      : '输入 IRC 账号密码可查看个人 QQ 额度并直接获取小号';
   }
 
   async function refreshAlwayswinStatus() {
@@ -605,15 +621,22 @@
     await saveAlwayswinCreds();
 
     els.btnAwClaim.disabled = true;
-    els.btnAwClaim.textContent = '获取中...';
+    els.btnAwClaim.textContent = els.awCheckLive.checked ? '测活获取中...' : '获取中...';
     try {
       const res = await fetch(`${ALWAYSWIN_API_BASE}/token`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password })
+        body: JSON.stringify({
+          username,
+          password,
+          checkLive: Boolean(els.awCheckLive.checked)
+        })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.ok || !data?.token) {
+        if (data?.stats || data?.quota || data?.ipQuota) {
+          renderAlwayswinStatus(data);
+        }
         showToast(formatAwError(res.status, data), 'error');
         return;
       }
